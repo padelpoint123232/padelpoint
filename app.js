@@ -113,6 +113,20 @@ async function cargarDatos() {
 
 // PARTIDOS
 
+function categoriaMixta(categoria) {
+    return /(^|[^\p{L}])mixt[oa]s?(?=$|[^\p{L}])/iu.test(String(categoria || ""));
+}
+
+function selectorGenero(nombre, etiqueta, deshabilitado = false) {
+    return `<label>${etiqueta}
+        <select name="${nombre}" ${deshabilitado ? "disabled" : "required"}>
+            <option value="">Seleccionar</option>
+            <option value="hombre">Hombre</option>
+            <option value="mujer">Mujer</option>
+        </select>
+    </label>`;
+}
+
 function mostrarPartidos() {
     const contenedor = document.getElementById("lista-partidos");
 
@@ -150,6 +164,7 @@ function mostrarPartidos() {
 
         const abierto =
             p.estado === "abierto" && libres > 0;
+        const mixto = categoriaMixta(p.categoria);
 
         return `
             <article class="match-card" data-carrusel-id="${seguro(p.id)}">
@@ -228,6 +243,8 @@ function mostrarPartidos() {
                             </label>
                         </div>
 
+                        ${mixto ? selectorGenero("genero1", "Género del jugador") : ""}
+
                         <div class="signup-datos signup-pareja" hidden>
                             <label>Nombre del segundo jugador
                                 <input name="nombre2" placeholder="Nombre de tu pareja"
@@ -237,6 +254,7 @@ function mostrarPartidos() {
                                 <input name="apellido2" placeholder="Apellido de tu pareja"
                                        maxlength="69" disabled>
                             </label>
+                            ${mixto ? selectorGenero("genero2", "Género del segundo jugador", true) : ""}
                         </div>
 
                         <label>Celular de contacto
@@ -275,7 +293,7 @@ function mostrarPartidos() {
             function actualizarTipo() {
                 const esPareja = tipo.value === "pareja";
                 segundo.hidden = !esPareja;
-                segundo.querySelectorAll("input").forEach(campo => {
+                segundo.querySelectorAll("input, select").forEach(campo => {
                     campo.required = esPareja;
                     campo.disabled = !esPareja;
                 });
@@ -341,6 +359,9 @@ async function inscribirJugadores(evento) {
     const apellido1 = limpiar(formulario.elements.apellido1.value);
     const nombre2 = esPareja ? limpiar(formulario.elements.nombre2.value) : null;
     const apellido2 = esPareja ? limpiar(formulario.elements.apellido2.value) : null;
+    const mixto = Boolean(formulario.elements.genero1);
+    const genero1 = mixto ? formulario.elements.genero1.value : null;
+    const genero2 = mixto && esPareja ? formulario.elements.genero2.value : null;
     const campos = esPareja
         ? [nombre1, apellido1, nombre2, apellido2]
         : [nombre1, apellido1];
@@ -353,6 +374,19 @@ async function inscribirJugadores(evento) {
         (esPareja && (nombre2 + " " + apellido2).length > 70)) {
         notificar("Cada nombre completo puede tener hasta 70 caracteres.");
         return;
+    }
+
+    if (mixto) {
+        const generosValidos = ["hombre", "mujer"];
+        if (!generosValidos.includes(genero1) ||
+            (esPareja && !generosValidos.includes(genero2))) {
+            notificar("Selecciona Hombre o Mujer para cada jugador.");
+            return;
+        }
+        if (esPareja && genero1 === genero2) {
+            notificar("En un mixto la pareja debe ser un hombre y una mujer.");
+            return;
+        }
     }
 
     let telefono = formulario.elements.telefono.value.replace(/[\s().-]/g, "");
@@ -371,14 +405,16 @@ async function inscribirJugadores(evento) {
 
     try {
         const { data, error } = await supabase.rpc(
-            "inscribir_jugadores_contacto",
+            "inscribir_jugadores_mixto",
             {
                 p_partido_id: formulario.dataset.partido,
                 p_nombre1: nombre1,
                 p_apellido1: apellido1,
                 p_telefono: telefono,
                 p_nombre2: nombre2,
-                p_apellido2: apellido2
+                p_apellido2: apellido2,
+                p_genero1: genero1,
+                p_genero2: genero2
             }
         );
 
