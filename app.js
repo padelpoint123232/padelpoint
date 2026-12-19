@@ -1,3 +1,6 @@
+
+
+
 import { supabase } from "./supabase.js";
 
 let partidos = [];
@@ -214,18 +217,40 @@ function mostrarPartidos() {
                             ` : ""}
                         </select>
 
-                        <input name="jugador1"
-                               placeholder="Nombre del jugador"
-                               minlength="2"
-                               maxlength="70"
-                               required>
+                        <div class="signup-datos">
+                            <label>Nombre
+                                <input name="nombre1" placeholder="Tu nombre"
+                                       autocomplete="given-name" maxlength="69" required>
+                            </label>
+                            <label>Apellido
+                                <input name="apellido1" placeholder="Tu apellido"
+                                       autocomplete="family-name" maxlength="69" required>
+                            </label>
+                        </div>
 
-                        <input name="jugador2"
-                               placeholder="Nombre de tu pareja"
-                               minlength="2"
-                               maxlength="70"
-                               style="display:none"
-                               disabled>
+                        <div class="signup-datos signup-pareja" hidden>
+                            <label>Nombre del segundo jugador
+                                <input name="nombre2" placeholder="Nombre de tu pareja"
+                                       maxlength="69" disabled>
+                            </label>
+                            <label>Apellido del segundo jugador
+                                <input name="apellido2" placeholder="Apellido de tu pareja"
+                                       maxlength="69" disabled>
+                            </label>
+                        </div>
+
+                        <label>Celular de contacto
+                            <input name="telefono" type="tel" inputmode="tel"
+                                   autocomplete="tel" placeholder="09XXXXXXXX o +593..."
+                                   maxlength="30" required>
+                        </label>
+
+                        <small class="signup-informacion">
+                            Los nombres serán visibles en la lista pública.
+                            El celular solo estará disponible para administración
+                            para contactarte sobre esta quedada.
+                            Si inscribes una pareja, basta un número de contacto.
+                        </small>
 
                         <button class="btn" type="submit">
                             Inscribirme →
@@ -252,17 +277,18 @@ function mostrarPartidos() {
         .forEach(formulario => {
 
             const tipo = formulario.elements.tipo;
-            const segundo = formulario.elements.jugador2;
+            const segundo = formulario.querySelector(".signup-pareja");
 
-            tipo.addEventListener("change", () => {
+            function actualizarTipo() {
                 const esPareja = tipo.value === "pareja";
-
-                segundo.style.display =
-                    esPareja ? "block" : "none";
-
-                segundo.required = esPareja;
-                segundo.disabled = !esPareja;
-            });
+                segundo.hidden = !esPareja;
+                segundo.querySelectorAll("input").forEach(campo => {
+                    campo.required = esPareja;
+                    campo.disabled = !esPareja;
+                });
+            }
+            tipo.addEventListener("change", actualizarTipo);
+            actualizarTipo();
 
             formulario.addEventListener(
                 "submit", inscribirJugadores
@@ -314,31 +340,56 @@ async function inscribirJugadores(evento) {
 
     const formulario = evento.currentTarget;
     const boton = formulario.querySelector("button");
+    if (boton.disabled) return;
 
-    const jugador1 =
-        formulario.elements.jugador1.value.trim();
+    const esPareja = formulario.elements.tipo.value === "pareja";
+    const limpiar = valor => valor.trim().replace(/\s+/g, " ");
+    const nombre1 = limpiar(formulario.elements.nombre1.value);
+    const apellido1 = limpiar(formulario.elements.apellido1.value);
+    const nombre2 = esPareja ? limpiar(formulario.elements.nombre2.value) : null;
+    const apellido2 = esPareja ? limpiar(formulario.elements.apellido2.value) : null;
+    const campos = esPareja
+        ? [nombre1, apellido1, nombre2, apellido2]
+        : [nombre1, apellido1];
 
-    const jugador2 =
-        formulario.elements.tipo.value === "pareja"
-        ? formulario.elements.jugador2.value.trim()
-        : null;
+    if (campos.some(campo => !/\p{L}/u.test(campo))) {
+        notificar("Escribe el nombre y apellido de cada jugador.");
+        return;
+    }
+    if ((nombre1 + " " + apellido1).length > 70 ||
+        (esPareja && (nombre2 + " " + apellido2).length > 70)) {
+        notificar("Cada nombre completo puede tener hasta 70 caracteres.");
+        return;
+    }
+
+    let telefono = formulario.elements.telefono.value.replace(/[\s().-]/g, "");
+    if (/^09[0-9]{8}$/.test(telefono)) {
+        telefono = "+593" + telefono.slice(1);
+    } else if (/^5939[0-9]{8}$/.test(telefono)) {
+        telefono = "+" + telefono;
+    }
+    if (!/^\+[1-9][0-9]{7,14}$/.test(telefono)) {
+        notificar("Ingresa un celular válido: 09XXXXXXXX o código internacional con +.");
+        return;
+    }
 
     boton.disabled = true;
     boton.textContent = "Inscribiendo...";
 
     try {
         const { data, error } = await supabase.rpc(
-            "inscribir_jugadores",
+            "inscribir_jugadores_contacto",
             {
                 p_partido_id: formulario.dataset.partido,
-                p_jugador1: jugador1,
-                p_jugador2: jugador2
+                p_nombre1: nombre1,
+                p_apellido1: apellido1,
+                p_telefono: telefono,
+                p_nombre2: nombre2,
+                p_apellido2: apellido2
             }
         );
 
         if (error) throw error;
-
-        formulario.reset();
 
         await cargarDatos();
 
@@ -616,3 +667,9 @@ function mostrarContacto() {
 // INICIAR PAGINA
 
 cargarDatos();
+
+
+
+
+
+
