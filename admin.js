@@ -167,7 +167,7 @@ async function cargarDatos() {
     mostrarResumen();
     mostrarPartidos();
     actualizarSelectores();
-    mostrarInscritos();
+    await mostrarInscritos();
     mostrarProductos();
     mostrarCategorias();
     mostrarEnfrentamientos();
@@ -366,32 +366,93 @@ function actualizarSelectores() {
 
 // INSCRITOS
 
-function mostrarInscritos() {
-    const id = $("inscritos-partido").value;
+let solicitudContactos = 0;
 
-    const lista = parejas.filter(
-        p => p.partido_id === id
-    );
+function tarjetaInscrito(p, i, contactos, estado) {
+    const numeros = contactos.filter(c => c.pareja_id === p.id)
+        .sort((a, b) => a.jugador - b.jugador);
 
-    $("admin-lista-inscritos").innerHTML =
-        lista.length ? lista.map((p, i) => `
-            <div class="admin-item">
-                <div>
-                    <h3>Pareja ${i + 1}</h3>
-                    <p>${seguro(p.jugador1)}</p>
-                    <p>${seguro(
-                        p.jugador2 || "Esperando pareja"
-                    )}</p>
-                </div>
+    const detalle = estado === "cargando"
+        ? '<p class="contacto-estado">Cargando contacto…</p>'
+        : estado === "error"
+            ? '<p class="contacto-estado">No se pudieron cargar los contactos.</p>'
+            : numeros.length
+                ? numeros.map(c => {
+                    const numero = String(c.telefono || "");
+                    const valido = /^\+[1-9][0-9]{7,14}$/.test(numero);
+                    return `<p class="contacto-inscrito">
+                        <strong>📱 Contacto ${c.jugador === 2 ? "2" : "1"}:</strong>
+                        ${seguro(numero)}
+                        ${valido ? `<a class="contacto-whatsapp"
+                            href="https://wa.me/${numero.slice(1)}"
+                            target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>` : ""}
+                    </p>`;
+                }).join("")
+                : '<p class="contacto-estado">Sin número registrado</p>';
 
-                <button class="btn-delete"
-                    data-action="eliminar-pareja"
-                    data-id="${p.id}">
-                    Eliminar inscripción
-                </button>
+    return `
+        <div class="admin-item">
+            <div>
+                <h3>Pareja ${i + 1}</h3>
+                <p>${seguro(p.jugador1)}</p>
+                <p>${seguro(p.jugador2 || "Esperando pareja")}</p>
+                ${detalle}
             </div>
-        `).join("") :
-        '<div class="empty">No hay inscritos para mostrar.</div>';
+
+            <button class="btn-delete"
+                data-action="eliminar-pareja"
+                data-id="${seguro(p.id)}">
+                Eliminar inscripción
+            </button>
+        </div>
+    `;
+}
+
+async function mostrarInscritos() {
+    const id = $("inscritos-partido").value;
+    const solicitud = ++solicitudContactos;
+    const contenedor = $("admin-lista-inscritos");
+    const lista = parejas.filter(p => p.partido_id === id);
+
+    if (!lista.length) {
+        contenedor.innerHTML =
+            '<div class="empty">No hay inscritos para mostrar.</div>';
+        return;
+    }
+
+    contenedor.innerHTML = lista.map((p, i) =>
+        tarjetaInscrito(p, i, [], "cargando")).join("");
+
+    const vigente = () => solicitud === solicitudContactos &&
+        $("inscritos-partido").value === id &&
+        !$("admin-panel").hidden;
+
+    try {
+        const contactos = [];
+        const ids = lista.map(p => p.id);
+
+        // Consultas pequeñas para evitar límites de URL y de filas.
+        for (let i = 0; i < ids.length; i += 50) {
+            const filas = await consultar(
+                supabase.from("contactos_inscripciones")
+                    .select("pareja_id,jugador,telefono")
+                    .in("pareja_id", ids.slice(i, i + 50))
+            );
+            if (!vigente()) return;
+            contactos.push(...(filas || []));
+        }
+
+        if (vigente()) {
+            contenedor.innerHTML = lista.map((p, i) =>
+                tarjetaInscrito(p, i, contactos, "listo")).join("");
+        }
+    } catch (error) {
+        if (vigente()) {
+            contenedor.innerHTML = lista.map((p, i) =>
+                tarjetaInscrito(p, i, [], "error")).join("");
+            aviso("No se pudieron cargar los contactos. Actualiza la página.");
+        }
+    }
 }
 
 $("inscritos-partido").addEventListener(
@@ -1065,6 +1126,8 @@ document.addEventListener("click", e => {
 // INICIAR PANEL
 
 ejecutar(verificarSesion);
+
+
 
 
 
