@@ -1,6 +1,3 @@
-
-
-
 import { supabase } from "./supabase.js";
 
 let partidos = [];
@@ -11,6 +8,7 @@ let enfrentamientos = [];
 let configuracion = {};
 let categoriaActual = "todos";
 let temporizador;
+let partidoVisible = null;
 
 // SEGURIDAD DEL CONTENIDO
 
@@ -151,7 +149,7 @@ function mostrarPartidos() {
             p.estado === "abierto" && libres > 0;
 
         return `
-            <article class="match-card">
+            <article class="match-card" data-carrusel-id="${seguro(p.id)}">
 
                 <span class="badge">
                     ${seguro(p.categoria)}
@@ -248,6 +246,8 @@ function mostrarPartidos() {
 
     }).join("");
 
+    activarCarruselPartidos(contenedor);
+
     contenedor.querySelectorAll(".signup-form")
         .forEach(formulario => {
 
@@ -268,6 +268,43 @@ function mostrarPartidos() {
                 "submit", inscribirJugadores
             );
         });
+}
+
+// CARRUSEL DE PARTIDOS (CELULARES)
+function activarCarruselPartidos(contenedor) {
+    const tarjetas = [...contenedor.querySelectorAll('.match-card')];
+    if (tarjetas.length < 2) return;
+    let actual = Math.max(0, tarjetas.findIndex(t => t.dataset.carruselId === partidoVisible));
+    const controles = document.createElement('div');
+    controles.className = 'partidos-controles';
+    controles.innerHTML = `<button type="button" aria-label="Partido anterior">&#10094;</button><span aria-live="polite"></span><button type="button" aria-label="Partido siguiente">&#10095;</button>`;
+    contenedor.prepend(controles);
+    const [anterior, siguiente] = controles.querySelectorAll('button');
+    const contador = controles.querySelector('span');
+    function mostrar(indice) {
+        actual = (indice + tarjetas.length) % tarjetas.length;
+        partidoVisible = tarjetas[actual].dataset.carruselId;
+        tarjetas.forEach((t, i) => t.classList.toggle('partido-oculto-movil', i !== actual));
+        contador.textContent = `Partido ${actual + 1} de ${tarjetas.length}`;
+    }
+    anterior.addEventListener('click', () => mostrar(actual - 1));
+    siguiente.addEventListener('click', () => mostrar(actual + 1));
+    tarjetas.forEach(t => {
+        let inicio = null;
+        t.addEventListener('touchstart', e => {
+            inicio = e.touches.length === 1 && !e.target.closest('input, select, button, textarea, a')
+                ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+        }, { passive: true });
+        t.addEventListener('touchcancel', () => { inicio = null; }, { passive: true });
+        t.addEventListener('touchend', e => {
+            if (!inicio || !window.matchMedia('(max-width: 600px)').matches) return;
+            const dx = e.changedTouches[0].clientX - inicio.x;
+            const dy = e.changedTouches[0].clientY - inicio.y;
+            inicio = null;
+            if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) mostrar(actual + (dx < 0 ? 1 : -1));
+        }, { passive: true });
+    });
+    mostrar(actual);
 }
 
 // INSCRIPCIONES
@@ -579,7 +616,3 @@ function mostrarContacto() {
 // INICIAR PAGINA
 
 cargarDatos();
-
-
-
-
