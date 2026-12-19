@@ -245,13 +245,6 @@ function mostrarPartidos() {
                                    maxlength="30" required>
                         </label>
 
-                        <small class="signup-informacion">
-                            Los nombres serán visibles en la lista pública.
-                            El celular solo estará disponible para administración
-                            para contactarte sobre esta quedada.
-                            Si inscribes una pareja, basta un número de contacto.
-                        </small>
-
                         <button class="btn" type="submit">
                             Inscribirme →
                         </button>
