@@ -756,3 +756,35 @@ tr:nth-child(even) td {
     .fixture-status { border-top: 1px solid var(--border); padding-top: 10px; text-align: center; color: var(--muted); font-size: 12px; }
     .fixture-status.fixture-done { color: var(--yellow); }
 }
+
+/* CARRUSEL DE PARTIDOS - SOLO CELULARES */
+#lista-partidos .partidos-controles { display: none; }
+@media (max-width: 600px) {
+    #lista-partidos .partido-oculto-movil { display: none; }
+    #lista-partidos .match-card { min-width: 0; touch-action: pan-y pinch-zoom; }
+    #lista-partidos .partidos-controles {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--yellow);
+        font-size: 14px;
+        font-weight: bold;
+    }
+    #lista-partidos .partidos-controles button {
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--yellow);
+        border-radius: 9px;
+        background: var(--panel);
+        color: var(--yellow);
+        font-size: 22px;
+    }
+    #lista-partidos .partidos-controles button:focus-visible {
+        outline: 2px solid var(--yellow);
+        outline-offset: 3px;
+    }
+}
+
+
+
