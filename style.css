@@ -786,5 +786,48 @@ tr:nth-child(even) td {
     }
 }
 
+/* REGISTRO: NOMBRE, APELLIDO Y CONTACTO PRIVADO */
+.signup-form label {
+    display: grid;
+    gap: 6px;
+    color: var(--white);
+    font-size: 13px;
+    min-width: 0;
+}
+
+.signup-datos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.signup-datos[hidden] {
+    display: none !important;
+}
+.signup-informacion {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.contacto-inscrito, .contacto-estado {
+    overflow-wrap: anywhere;
+}
+.contacto-whatsapp {
+    display: inline-block;
+    padding: 4px 8px;
+    margin-left: 4px;
+    border: 1px solid #56a86b;
+    border-radius: 6px;
+    color: #8fe8a5;
+    text-decoration: underline;
+}
+@media (max-width: 600px) {
+    .signup-datos {
+        grid-template-columns: 1fr;
+    }
+    .signup-form input, .signup-form select {
+        font-size: 16px;
+    }
+}
+
 
 
