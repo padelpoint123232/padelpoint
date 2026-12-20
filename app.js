@@ -12,6 +12,7 @@ let configuracion = {};
 let categoriaActual = "todos";
 let temporizador;
 let partidoVisible = null;
+const formulariosAbiertos = new Set();
 
 // SEGURIDAD DEL CONTENIDO
 
@@ -166,61 +167,69 @@ function mostrarPartidos() {
             p.estado === "abierto" && libres > 0;
         const mixto = categoriaMixta(p.categoria);
 
+        const filaPareja = (par, i) => `
+            <li class="pair-item">
+                <span class="pair-num" aria-label="Pareja ${i + 1}">${i + 1}</span>
+                <span class="pair-names">
+                    ${seguro(par.jugador1)}
+                    ${par.jugador2 ? `<span class="pair-divider"> / </span>${seguro(par.jugador2)}`
+                        : '<span class="waiting-partner">Esperando pareja</span>'}
+                </span>
+            </li>
+        `;
+
         return `
             <article class="match-card" data-carrusel-id="${seguro(p.id)}">
 
-                <span class="badge">
-                    ${seguro(p.categoria)}
-                </span>
-
-                <h3>${seguro(p.titulo)}</h3>
+                <div class="match-heading">
+                    <div class="match-heading-main">
+                        <span class="badge">${seguro(p.categoria)}</span>
+                        <h3>${seguro(p.titulo)}</h3>
+                    </div>
+                    <div class="price">$${dinero(p.precio)}<small>por jugador</small></div>
+                </div>
 
                 <div class="match-details">
                     <span>📅 ${seguro(p.fecha.split("-").reverse().join("/"))}</span>
                     <span>🕒 ${seguro(p.hora.slice(0,5))}</span>
                     <span>📍 ${seguro(p.lugar)}</span>
-                    <span>🎾 ${p.canchas} cancha(s)</span>
+                    <span>🎾 ${seguro(p.canchas)} cancha(s)</span>
                 </div>
 
-                <div class="price">
-                    $${dinero(p.precio)}
-                </div>
-
-                ${p.premio ? `
-                    <p>🏆 Premio: ${seguro(p.premio)}</p>
-                ` : ""}
+                ${p.premio ? `<div class="match-prize">🏆 <strong>Premio:</strong> ${seguro(p.premio)}</div>` : ""}
 
                 <div class="capacity">
                     <strong>${ocupados}/${p.cupos} inscritos</strong>
-                    <span>${libres} disponibles</span>
+                    <span>${libres ? `${libres} cupos libres` : "Cupos completos"}</span>
                 </div>
 
-                <div class="progress-bar">
+                <div class="progress-bar" role="progressbar" aria-label="Ocupación del partido"
+                     aria-valuemin="0" aria-valuemax="${seguro(p.cupos)}" aria-valuenow="${Math.min(ocupados, Number(p.cupos))}">
                     <span style="width:${porcentaje}%"></span>
                 </div>
 
                 <div class="pairs-list">
-
-                    <strong>Jugadores inscritos</strong>
-
-                    ${inscritos.length ? inscritos.map((par, i) => `
-                        <div class="pair-item">
-                            <strong>Pareja ${i + 1}</strong><br>
-                            ${seguro(par.jugador1)}
-                            +
-                            ${seguro(par.jugador2 || "Esperando pareja")}
-                        </div>
-                    `).join("") : `
-                        <p>Aún no hay inscritos.</p>
-                    `}
-
+                    <h4>Jugadores inscritos</h4>
+                    ${inscritos.length ? `
+                        <ul class="roster-list">
+                            ${inscritos.slice(0, 2).map(filaPareja).join("")}
+                        </ul>
+                        ${inscritos.length > 2 ? `
+                            <details class="roster-more">
+                                <summary>Ver todos los inscritos (${ocupados})</summary>
+                                <ul class="roster-list">
+                                    ${inscritos.slice(2).map((par, i) => filaPareja(par, i + 2)).join("")}
+                                </ul>
+                            </details>
+                        ` : ""}
+                    ` : '<p class="match-muted">Aún no hay inscritos.</p>'}
                 </div>
 
                 ${abierto ? `
-
-                    <form class="signup-form"
-                          data-partido="${seguro(p.id)}">
-
+                    <details class="signup-panel" data-signup-id="${seguro(p.id)}"
+                        ${formulariosAbiertos.has(p.id) ? "open" : ""}>
+                        <summary class="btn signup-toggle">Inscribirme <span aria-hidden="true">↗</span></summary>
+                        <form class="signup-form" data-partido="${seguro(p.id)}">
                         <select name="tipo">
                             <option value="individual">
                                 Inscripción individual
@@ -266,15 +275,13 @@ function mostrarPartidos() {
                         <button class="btn" type="submit">
                             Inscribirme →
                         </button>
-
                     </form>
+                    </details>
 
                 ` : `
-                    <button class="btn" disabled>
-                        ${libres === 0 ?
-                            "Cupos completos" :
-                            "Inscripciones cerradas"}
-                    </button>
+                    <div class="match-closed">
+                        ${libres === 0 ? "Cupos completos" : "Inscripciones cerradas"}
+                    </div>
                 `}
 
             </article>
@@ -283,6 +290,14 @@ function mostrarPartidos() {
     }).join("");
 
     activarCarruselPartidos(contenedor);
+
+    contenedor.querySelectorAll(".signup-panel").forEach(panel => {
+        panel.addEventListener("toggle", () => {
+            const id = panel.dataset.signupId;
+            if (panel.open) formulariosAbiertos.add(id);
+            else formulariosAbiertos.delete(id);
+        });
+    });
 
     contenedor.querySelectorAll(".signup-form")
         .forEach(formulario => {
@@ -329,12 +344,12 @@ function activarCarruselPartidos(contenedor) {
     tarjetas.forEach(t => {
         let inicio = null;
         t.addEventListener('touchstart', e => {
-            inicio = e.touches.length === 1 && !e.target.closest('input, select, button, textarea, a')
+            inicio = e.touches.length === 1 && !e.target.closest('input, select, button, textarea, a, summary, label')
                 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
         }, { passive: true });
         t.addEventListener('touchcancel', () => { inicio = null; }, { passive: true });
         t.addEventListener('touchend', e => {
-            if (!inicio || !window.matchMedia('(max-width: 600px)').matches) return;
+            if (!inicio || !window.matchMedia('(max-width: 650px)').matches) return;
             const dx = e.changedTouches[0].clientX - inicio.x;
             const dy = e.changedTouches[0].clientY - inicio.y;
             inicio = null;
@@ -420,6 +435,7 @@ async function inscribirJugadores(evento) {
 
         if (error) throw error;
 
+        formulariosAbiertos.delete(formulario.dataset.partido);
         await cargarDatos();
 
         notificar(data || "Inscripción exitosa.");
@@ -487,21 +503,75 @@ function clasificacionPublica(juegos) {
     }).join('');
 }
 function mostrarEnfrentamientos() {
-    const contenedor=document.getElementById('lista-enfrentamientos');
-    const publicados=partidos.filter(p=>enfrentamientos.some(e=>e.partido_id===p.id));
-    if(!publicados.length){contenedor.innerHTML='<div class="empty">Todavía no hay enfrentamientos publicados.</div>';return;}
-    contenedor.innerHTML=publicados.map(p=>{
-        const juegos=enfrentamientos.filter(e=>e.partido_id===p.id);
-        const grupos=juegos.filter(e=>e.fase!=='final');
-        const final=juegos.find(e=>e.fase==='final');
-        const g=final && ganador(final);
-        const equipo=(id)=>`<div class="fixture-team"><strong>${seguro(nombrePareja(id))}</strong></div>`;
-        return `<article class="fixture-card"><h3>${seguro(p.titulo)}</h3>${p.estado==='finalizado'?'<span class="badge">Quedada finalizada</span>':''}
-        ${clasificacionPublica(grupos)}
-        <table><thead><tr><th>Turno</th><th>Cancha</th><th>Grupo</th><th>Pareja 1</th><th>Pareja 2</th><th>Resultado</th></tr></thead><tbody>${grupos.map(e=>`<tr><td>${seguro(e.turno)}</td><td>${seguro(e.cancha)}</td><td>${seguro(e.grupo||'General')}</td><td>${seguro(nombrePareja(e.pareja1_id))}</td><td>${seguro(nombrePareja(e.pareja2_id))}</td><td>${marcador(e)}<br><small>${estadoJuego(e)}</small></td></tr>`).join('')}</tbody></table>
-        <div class="fixture-mobile">${grupos.map(e=>`<div class="fixture-game"><div class="fixture-game-top"><span class="badge">TURNO ${seguro(e.turno)}</span><strong>Cancha ${seguro(e.cancha)}</strong></div><div class="fixture-group">Grupo: ${seguro(e.grupo||'General')}</div><div class="fixture-versus">${equipo(e.pareja1_id)}<strong class="fixture-score">${marcador(e)}</strong>${equipo(e.pareja2_id)}</div><div class="fixture-status ${ganador(e)?'fixture-done':''}">${estadoJuego(e)}</div></div>`).join('')}</div>
-        ${final?`<section style="border:1px solid #ffda00;border-radius:12px;padding:16px;margin-top:20px;text-align:center"><h3 style="color:#ffda00">🏆 GRAN FINAL</h3><p>Cancha ${seguro(final.cancha)}</p><p>${seguro(nombrePareja(final.pareja1_id))} VS ${seguro(nombrePareja(final.pareja2_id))}</p><h3>${marcador(final)}</h3><p>${estadoJuego(final)}</p>${g?`<h3 style="color:#ffda00">Campeones de la quedada</h3><p>${seguro(nombrePareja(g))}</p><p>Subcampeones: ${seguro(nombrePareja(g===final.pareja1_id?final.pareja2_id:final.pareja1_id))}</p>`:''}</section>`:''}</article>`;
-    }).join('');
+    const contenedor = document.getElementById("lista-enfrentamientos");
+    const publicados = partidos.filter(p =>
+        enfrentamientos.some(e => e.partido_id === p.id)
+    );
+
+    if (!publicados.length) {
+        contenedor.innerHTML = '<div class="empty">Todavía no hay enfrentamientos publicados.</div>';
+        return;
+    }
+
+    const equipo = id => `<div class="fixture-team"><strong>${seguro(nombrePareja(id))}</strong></div>`;
+    const tarjetaJuego = e => `
+        <div class="fixture-game">
+            <div class="fixture-game-top">
+                <span class="fixture-turn">Turno ${seguro(e.turno)}</span>
+                <span class="fixture-court">Cancha ${seguro(e.cancha)}</span>
+            </div>
+            <div class="fixture-group">Grupo ${seguro(e.grupo || "General")}</div>
+            <div class="fixture-versus">
+                ${equipo(e.pareja1_id)}
+                <strong class="fixture-score">${e.puntos1 == null || e.puntos2 == null ? "VS" : marcador(e)}</strong>
+                ${equipo(e.pareja2_id)}
+            </div>
+            <div class="fixture-status ${ganador(e) ? "fixture-done" : ""}">${estadoJuego(e)}</div>
+        </div>`;
+
+    contenedor.innerHTML = publicados.map(p => {
+        const juegos = enfrentamientos.filter(e => e.partido_id === p.id);
+        const grupos = juegos.filter(e => e.fase !== "final");
+        const final = juegos.find(e => e.fase === "final");
+        const g = final && ganador(final);
+
+        return `<article class="fixture-card">
+            <div class="fixture-heading">
+                <h3>${seguro(p.titulo)}</h3>
+                ${p.estado === "finalizado" ? '<span class="badge">Quedada finalizada</span>' : ""}
+            </div>
+            ${grupos.length ? `
+                <div class="fixture-games">
+                    ${grupos.map(tarjetaJuego).join("")}
+                </div>
+                <details class="classification-panel">
+                    <summary>Ver clasificación de grupos</summary>
+                    ${clasificacionPublica(grupos)}
+                </details>
+            ` : ""}
+            ${final ? `
+                <section class="fixture-final">
+                    <div class="final-heading">
+                        <h3>🏆 Gran final</h3>
+                        <span>Cancha ${seguro(final.cancha)}</span>
+                    </div>
+                    <div class="fixture-versus">
+                        ${equipo(final.pareja1_id)}
+                        <strong class="fixture-score">${final.puntos1 == null || final.puntos2 == null ? "VS" : marcador(final)}</strong>
+                        ${equipo(final.pareja2_id)}
+                    </div>
+                    <div class="fixture-status ${g ? "fixture-done" : ""}">${estadoJuego(final)}</div>
+                    ${g ? `
+                        <div class="champions">
+                            <span>Campeones de la quedada</span>
+                            <strong>${seguro(nombrePareja(g))}</strong>
+                            <p>Subcampeones: ${seguro(nombrePareja(g === final.pareja1_id ? final.pareja2_id : final.pareja1_id))}</p>
+                        </div>
+                    ` : ""}
+                </section>
+            ` : ""}
+        </article>`;
+    }).join("");
 }
 
 // CATEGORIAS
