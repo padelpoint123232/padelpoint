@@ -228,7 +228,7 @@ function mostrarPartidos() {
                 ${abierto ? `
                     <details class="signup-panel" data-signup-id="${seguro(p.id)}"
                         ${formulariosAbiertos.has(p.id) ? "open" : ""}>
-                        <summary class="btn signup-toggle">Inscribirme <span aria-hidden="true">↗</span></summary>
+                        <summary class="btn signup-toggle" style="justify-content:center">Inscribirme</summary>
                         <form class="signup-form" data-partido="${seguro(p.id)}">
                         <select name="tipo">
                             <option value="individual">
